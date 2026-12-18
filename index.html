@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quadro de Investigação</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="img/criminal_minimalista.ico">
+</head>
+<body>
+
+<canvas id="board"></canvas>
+
+<!-- Canto superior esquerdo: quadros -->
+<div id="topLeft" class="panel-float">
+  <button class="ibtn" id="btnBoards" data-icon="menu" title="Meus quadros"></button>
+  <button id="boardName" class="board-name" title="Renomear quadro">Quadro</button>
+  <span id="saveStatus" class="save-status"></span>
+</div>
+
+<!-- Barra de ferramentas -->
+<div id="toolbar" class="panel-float">
+  <button class="ibtn tool" data-tool="select" data-icon="select" title="Selecionar (V)"></button>
+  <button class="ibtn tool" data-tool="hand" data-icon="hand" title="Mover o quadro (H ou segure Espaço)"></button>
+  <span class="sep"></span>
+  <button class="ibtn" data-pop="photo" data-icon="image" title="Foto (I)"></button>
+  <button class="ibtn" data-pop="text" data-icon="note" title="Recado, placa ou carimbo (T)"></button>
+  <button class="ibtn" id="btnDoc" data-icon="doc" title="Documento (W)"></button>
+  <button class="ibtn tool" data-tool="pin" data-icon="pin" title="Tachinha (P)"></button>
+  <button class="ibtn" data-pop="marks" data-icon="marks" title="Marcas e fichas (M)"></button>
+  <button class="ibtn" data-pop="link" data-icon="link" title="Link (L)"></button>
+  <span class="sep"></span>
+  <button class="ibtn tool" data-tool="arrow" data-icon="arrow" title="Seta (A)"></button>
+  <button class="ibtn tool" data-tool="tape" data-icon="tape" title="Fita adesiva (F)"></button>
+  <button class="ibtn tool" data-tool="pen" data-icon="pen" title="Caneta (D)"></button>
+  <button class="ibtn tool" data-tool="scissors" data-icon="scissors" title="Tesoura (X)"></button>
+  <span class="sep"></span>
+  <button class="ibtn" id="btnUndo" data-icon="undo" title="Desfazer (Ctrl+Z)"></button>
+  <button class="ibtn" id="btnRedo" data-icon="redo" title="Refazer (Ctrl+Y)"></button>
+  <span class="sep"></span>
+  <button class="ibtn toggle" id="btnFlash" data-icon="flashlight" title="Lanterna (Shift+L)"></button>
+  <button class="ibtn toggle" id="btnTimeline" data-icon="timeline" title="Linha do tempo (Shift+T)"></button>
+  <button class="ibtn" data-pop="theme" data-icon="palette" title="Tema do quadro"></button>
+  <button class="ibtn primary" data-pop="export" data-icon="download" title="Exportar e salvar"></button>
+</div>
+
+<!-- Popovers -->
+<div class="pop" id="pop-photo">
+  <div class="photo-styles" id="photoStyles">
+    <button data-style="polaroid" class="pstyle on"><span class="pv polaroid"><i></i></span>Polaroid</button>
+    <button data-style="torn" class="pstyle"><span class="pv torn"><i></i></span>Recorte rasgado</button>
+    <button data-style="plain" class="pstyle"><span class="pv plain"><i></i></span>Contorno</button>
+  </div>
+  <button class="btn primary wide" id="photoPick">Escolher foto…</button>
+  <p class="hint">Contorno: a borda segue o formato da imagem. Use PNG com fundo transparente (ex.: pessoa ou objeto recortado); fotos comuns ficam com borda de cantos arredondados.</p>
+  <p class="hint">Também dá para colar (Ctrl+V) ou arrastar imagens para o quadro; elas usam o estilo escolhido aqui.</p>
+</div>
+
+<div class="pop" id="pop-text">
+  <div class="seg" id="textKind">
+    <button data-kind="note" class="on">Papel adesivo</button>
+    <button data-kind="label">Placa</button>
+    <button data-kind="stamp">Carimbo</button>
+  </div>
+  <textarea id="textInput" rows="3" placeholder="Escreva no recado"></textarea>
+  <div class="chips" id="textChips"></div>
+  <button class="btn primary wide" id="textAdd">Adicionar</button>
+</div>
+
+<div class="pop" id="pop-marks">
+  <div class="grid4">
+    <button class="mk big" data-add="mark:q">?</button>
+    <button class="mk big" data-add="mark:ex">!!!</button>
+    <button class="mk big" data-add="mark:x">✕</button>
+    <button class="mk big" data-add="mark:circle">◯</button>
+  </div>
+  <div class="grid2">
+    <button class="mk red" data-add="stamp:SUSPEITO">SUSPEITO</button>
+    <button class="mk red" data-add="stamp:TESTEMUNHA">TESTEMUNHA</button>
+    <button class="mk red" data-add="stamp:VÍTIMA">VÍTIMA</button>
+    <button class="mk red" data-add="stamp:PROVA">PROVA</button>
+    <button class="mk red" data-add="stamp:CONFIDENCIAL">CONFIDENCIAL</button>
+    <button class="mk red" data-add="stamp:ARQUIVADO">ARQUIVADO</button>
+    <button class="mk" data-add="news">Jornal</button>
+    <button class="mk" data-add="plate">Placa do caso</button>
+    <button class="mk" data-add="calendar">Calendário</button>
+    <button class="mk" data-add="a4">Folha A4</button>
+    <button class="mk" data-add="event">Evento (linha do tempo)</button>
+    <button class="mk" data-add="pinobj">Tachinha avulsa</button>
+  </div>
+</div>
+
+<div class="pop" id="pop-link">
+  <label class="lbl">Endereço</label>
+  <input id="linkUrl" type="url" placeholder="https://exemplo.com/pagina">
+  <label class="lbl">Título (opcional)</label>
+  <input id="linkTitle" type="text" placeholder="Ex.: Matéria do jornal">
+  <button class="btn primary wide" id="linkAdd">Adicionar link</button>
+  <p class="hint">Dica: cole um link (Ctrl+V) direto no quadro, ou arraste-o do navegador.</p>
+</div>
+
+<div class="pop" id="pop-theme">
+  <div class="themes" id="themeList"></div>
+</div>
+
+<div class="pop" id="pop-export">
+  <div class="seg" id="expFormat">
+    <button data-fmt="png" class="on">PNG</button>
+    <button data-fmt="jpeg">JPG</button>
+    <button data-fmt="webp">WebP</button>
+  </div>
+  <button class="btn primary wide" id="expDownload">Baixar imagem</button>
+  <button class="btn wide" id="expCopy">Copiar imagem</button>
+  <div class="row2">
+    <button class="btn" id="expProject">Salvar projeto</button>
+    <button class="btn" id="expImport">Abrir projeto</button>
+  </div>
+</div>
+
+<!-- Zoom -->
+<div id="zoomBar" class="panel-float">
+  <button class="ibtn" id="zoomOut" data-icon="minus" title="Diminuir zoom (-)"></button>
+  <button class="zoom-val" id="zoomVal" title="Voltar a 100% (0)">100%</button>
+  <button class="ibtn" id="zoomIn" data-icon="plus" title="Aumentar zoom (+)"></button>
+  <button class="ibtn" id="zoomFit" data-icon="fit" title="Enquadrar tudo (Shift+1)"></button>
+</div>
+<button id="btnHelp" class="ibtn panel-float" data-icon="help" title="Atalhos (?)"></button>
+
+<!-- Painel lateral de propriedades -->
+<aside id="inspector" class="drawer right"></aside>
+
+<!-- Gaveta de quadros -->
+<aside id="boardsDrawer" class="drawer left">
+  <div class="drawer-head">
+    <h2>Meus quadros</h2>
+    <button class="ibtn" id="boardsClose" data-icon="close" title="Fechar"></button>
+  </div>
+  <div class="row2 pad">
+    <button class="btn primary" id="boardNew">Novo quadro</button>
+    <button class="btn" id="boardImport">Importar</button>
+  </div>
+  <div id="boardList"></div>
+</aside>
+
+<!-- Linha do tempo -->
+<section id="timeline" class="drawer bottom">
+  <div class="drawer-head">
+    <h2>Linha do tempo</h2>
+    <div class="tl-actions">
+      <button class="btn small" id="tlNewEvent">Novo evento</button>
+      <button class="btn small" id="tlArrange" title="Coloca os itens com data em fila, em ordem cronológica">Organizar no quadro</button>
+      <button class="ibtn" id="tlClose" data-icon="close" title="Fechar"></button>
+    </div>
+  </div>
+  <div id="tlTrack"></div>
+</section>
+
+<div id="modal" class="modal-wrap">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <p id="modalText"></p>
+    <input id="modalInput" type="text">
+    <div class="modal-btns">
+      <button class="btn" id="modalCancel">Cancelar</button>
+      <button class="btn primary" id="modalOk">OK</button>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="modal-wrap">
+  <div class="modal help">
+    <h3>Atalhos</h3>
+    <div class="keys">
+      <div><kbd>V</kbd> Selecionar</div><div><kbd>H</kbd> / <kbd>Espaço</kbd> Mover o quadro</div>
+      <div><kbd>I</kbd> Foto</div><div><kbd>T</kbd> Texto</div>
+      <div><kbd>P</kbd> Tachinha</div><div><kbd>M</kbd> Marcas</div>
+      <div><kbd>L</kbd> Link</div><div><kbd>A</kbd> Seta</div>
+      <div><kbd>F</kbd> Fita</div><div><kbd>D</kbd> Caneta</div>
+      <div><kbd>X</kbd> Tesoura</div><div><kbd>Shift</kbd>+<kbd>L</kbd> Lanterna</div>
+      <div><kbd>W</kbd> Documento</div><div>Clique no documento: abrir para ler/escrever</div>
+      <div><kbd>Shift</kbd>+<kbd>T</kbd> Linha do tempo</div><div><kbd>Shift</kbd>+<kbd>1</kbd> Enquadrar tudo</div>
+      <div><kbd>Ctrl</kbd>+roda / pinça: zoom</div><div>Roda: rolar o quadro</div>
+      <div><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> Desfazer / refazer</div><div><kbd>Ctrl</kbd>+<kbd>D</kbd> Duplicar</div>
+      <div><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd> Copiar / colar</div><div><kbd>Del</kbd> Excluir</div>
+      <div><kbd>Ctrl</kbd>+clique: abrir link</div><div><kbd>Shift</kbd> ao girar: passos de 15°</div>
+    </div>
+    <p class="hint">Linha vermelha: arraste de uma tachinha até outra ficha. Para cortar, use a tesoura passando por cima da linha ou de uma foto. Pontas soltas podem ser arrastadas até outra tachinha.</p>
+    <div class="modal-btns"><button class="btn primary" id="helpClose">Fechar</button></div>
+  </div>
+</div>
+
+<!-- Editor de documento (estilo Word) -->
+<div id="docEditor" class="doc-wrap">
+  <div class="doc-bar">
+    <div class="doc-tools">
+      <button class="tb" data-cmd="p" title="Texto normal">Normal</button>
+      <button class="tb" data-cmd="h" title="Subtítulo">Subtítulo</button>
+      <button class="tb" data-cmd="q" title="Citação">“ ”</button>
+      <span class="tsep"></span>
+      <button class="tb" data-cmd="bold" title="Negrito (Ctrl+B)"><b>N</b></button>
+      <button class="tb" data-cmd="italic" title="Itálico (Ctrl+I)"><i>I</i></button>
+      <button class="tb" data-cmd="underline" title="Sublinhado (Ctrl+U)"><u>S</u></button>
+      <span class="tsep"></span>
+      <button class="tb" data-cmd="ul" title="Lista com marcadores">• Lista</button>
+      <button class="tb" data-cmd="ol" title="Lista numerada">1. Lista</button>
+      <button class="tb" data-cmd="link" title="Inserir link">Link</button>
+      <button class="tb" data-cmd="img" title="Foto no topo do documento">Foto</button>
+      <span class="tsep"></span>
+      <span class="tlbl">No quadro:</span>
+      <button class="tb" data-cols="1" title="Texto em 1 coluna no quadro">1 col.</button>
+      <button class="tb" data-cols="2" title="Texto em 2 colunas no quadro">2 col.</button>
+      <button class="tb" data-paper="aged" title="Papel envelhecido">Antigo</button>
+      <button class="tb" data-paper="white" title="Papel branco">Branco</button>
+    </div>
+    <span class="doc-count" id="docCount"></span>
+    <button class="btn primary" id="docClose" title="Fechar (Esc)">Concluído</button>
+  </div>
+  <div class="doc-scroll" id="docScroll">
+    <div class="doc-page" id="docPage">
+      <div class="doc-img" id="docImgWrap">
+        <img id="docImg" alt="">
+        <div class="doc-img-acts">
+          <button class="btn small" id="docImgBw">Colorida</button>
+          <button class="btn small danger" id="docImgDel">Remover foto</button>
+        </div>
+      </div>
+      <input id="docTitle" type="text" placeholder="Título do documento" autocomplete="off">
+      <div id="docBody" contenteditable="true" spellcheck="true" data-ph="Comece a escrever…"></div>
+    </div>
+  </div>
+</div>
+<input type="file" id="fileDocImg" accept="image/*" hidden>
+
+<div id="toast"></div>
+
+<input type="file" id="filePhoto" accept="image/*" multiple hidden>
+<input type="file" id="fileProject" accept=".json,application/json" hidden>
+<input type="file" id="fileReplace" accept="image/*" hidden>
+
+<script src="js/util.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/render.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/app.js"></script>
+<script src="js/doceditor.js"></script>
+</body>
+</html>
