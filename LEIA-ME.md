@@ -14,6 +14,7 @@ Dê dois cliques em `iniciar.bat` (ou abra `index.html` no Chrome, Edge ou Firef
 - **Linha vermelha com física**: arraste de uma tachinha até outra ficha. A linha balança quando você move as peças. Dá para mudar cor, rótulo e tensão (frouxa, esticada, elástica).
 - **Tesoura**: passe por cima de uma linha ou de um papel para cortá-lo em dois. Pontas soltas podem ser arrastadas até outra tachinha.
 - **Links clicáveis**: qualquer ficha pode ter um link (painel lateral), e endereços escritos no texto também viram link. Clique no selo azul, use `Ctrl` + clique, ou o botão "Abrir link". Cole (`Ctrl+V`) ou arraste um endereço no quadro para criar um cartão de link.
+- **Vídeos do YouTube**: um link de vídeo (youtube.com, youtu.be, Shorts) vira um cartão com a miniatura do vídeo e, se o título estiver vazio, o nome do vídeo é preenchido sozinho. A miniatura é baixada uma vez e fica guardada no quadro, então continua aparecendo sem internet e sai na exportação. Dá para esconder a miniatura no painel lateral.
 - **Linha do tempo**: dê data (e hora) a qualquer ficha ou crie eventos; o painel de baixo mostra tudo em ordem e leva você até a ficha. "Organizar no quadro" coloca as fichas em fila cronológica.
 - **Temas**: cortiça, quadro branco, parede de tijolo e lousa.
 - **Vários quadros com nome**: menu no canto superior esquerdo. Tudo é salvo automaticamente neste computador (no armazenamento do navegador).

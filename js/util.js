@@ -157,6 +157,64 @@ function urlDomain(u) {
   try { return new URL(normalizeUrl(u)).hostname.replace(/^www\./, ""); } catch { return u; }
 }
 
+// ---------- Vídeos do YouTube ----------
+// Aceita youtube.com/watch?v=, youtu.be/, /shorts/, /embed/, /live/ e m.youtube.com
+function youtubeId(u) {
+  let url;
+  try { url = new URL(normalizeUrl(u)); } catch { return null; }
+  if (!url) return null;
+  const host = url.hostname.replace(/^(www|m|music)\./, "");
+  let id = null;
+  if (host === "youtu.be") id = url.pathname.split("/")[1];
+  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+    if (url.pathname === "/watch") id = url.searchParams.get("v");
+    else {
+      const m = url.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/?#]+)/);
+      if (m) id = m[1];
+    }
+  }
+  return id && /^[\w-]{11}$/.test(id) ? id : null;
+}
+
+function loadCorsImage(src) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.crossOrigin = "anonymous";
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error("falhou: " + src));
+    im.src = src;
+  });
+}
+
+// Baixa a miniatura (tenta a de alta resolução, depois a padrão) e devolve um
+// dataURL JPEG 16:9 — fica guardado no quadro e funciona sem internet depois.
+async function fetchYoutubeThumb(id) {
+  let im = null;
+  try {
+    im = await loadCorsImage(`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`);
+    if (im.naturalWidth <= 120) im = null; // o YouTube devolve um cinza 120×90 quando não existe
+  } catch { im = null; }
+  if (!im) im = await loadCorsImage(`https://i.ytimg.com/vi/${id}/hqdefault.jpg`);
+  if (im.naturalWidth <= 120) throw new Error("sem miniatura");
+  const sw = im.naturalWidth;
+  let sh = Math.round((sw * 9) / 16);
+  if (sh > im.naturalHeight) sh = im.naturalHeight;
+  const sy = Math.round((im.naturalHeight - sh) / 2); // corta as faixas pretas do hqdefault
+  const W = Math.min(640, sw), H = Math.round((W * sh) / sw);
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  c.getContext("2d").drawImage(im, 0, sy, sw, sh, 0, 0, W, H);
+  return { url: c.toDataURL("image/jpeg", 0.86), w: W, h: H };
+}
+
+// Título do vídeo pelo oEmbed (pode não funcionar sem internet ou por CORS — é opcional)
+async function fetchYoutubeTitle(id) {
+  const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + id)}`);
+  if (!r.ok) throw new Error(r.status);
+  const j = await r.json();
+  return { title: String(j.title || ""), author: String(j.author_name || "") };
+}
+
 function openUrl(u) {
   const url = normalizeUrl(u);
   if (!url) { toast("Link inválido"); return; }

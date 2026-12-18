@@ -441,6 +441,7 @@ function restore(snap) {
   onSelChange();
   scheduleSave();
   renderTimeline();
+  syncAllLinkThumbs();
 }
 
 function undo() {
@@ -556,6 +557,7 @@ function loadRecord(rec) {
     fitAll(false);
   }
   resetHistory();
+  syncAllLinkThumbs();
   $("#boardName").textContent = S.name;
   document.title = S.name + " · Quadro de Investigação";
   renderThemeList();
@@ -667,7 +669,66 @@ function addLink(url, title, at) {
   if (!u) { toast("Endereço inválido"); return null; }
   const o = { type: "link", url: u, title: title || "" };
   if (at) { o.x = at[0]; o.y = at[1]; }
-  return addObject(o);
+  const r = addObject(o);
+  syncLinkThumb(o);
+  return r;
+}
+
+// Miniatura de vídeo do YouTube no cartão de link.
+// o.vid = id do vídeo cuja miniatura está em o.img; o.thumb === false esconde.
+const THUMB_BUSY = new Map(); // id do vídeo -> Promise
+const VID_IMG = new Map(); // id do vídeo -> id da imagem já baixada (nesta sessão)
+
+function applyLinkThumb(o, vid, imgId) {
+  if (o.vid === vid && o.img === imgId) return false;
+  o.vid = vid;
+  o.img = imgId;
+  ensureImage(imgId);
+  return true;
+}
+
+async function syncLinkThumb(o, { quiet = false } = {}) {
+  if (!o || o.type !== "link") return;
+  const vid = youtubeId(o.url);
+  if (!vid) {
+    if (o.vid || o.img) { o.vid = null; o.img = null; touched(); }
+    return;
+  }
+  if (o.vid === vid && o.img && S.images[o.img]) { VID_IMG.set(vid, o.img); return; }
+  // já baixada antes (outro cartão, ou desfazer/refazer): reaproveita sem internet
+  const known = VID_IMG.get(vid);
+  if (known && S.images[known]) { if (applyLinkThumb(o, vid, known)) touched(); return; }
+  const oid = o.id;
+  const wantTitle = !o.title;
+  try {
+    let job = THUMB_BUSY.get(vid);
+    if (!job) {
+      job = Promise.all([fetchYoutubeThumb(vid), fetchYoutubeTitle(vid).catch(() => null)]);
+      THUMB_BUSY.set(vid, job);
+      job.finally(() => THUMB_BUSY.delete(vid)).catch(() => {});
+    }
+    const [th, meta] = await job;
+    let imgId = VID_IMG.get(vid);
+    if (!imgId || !S.images[imgId]) {
+      imgId = uid();
+      S.images[imgId] = th.url;
+      VID_IMG.set(vid, imgId);
+    }
+    await ensureImage(imgId);
+    // o objeto pode ter sido trocado (desfazer) ou mudado enquanto baixava
+    const cur = IDX.get(oid);
+    if (!cur || youtubeId(cur.url) !== vid) return;
+    applyLinkThumb(cur, vid, imgId);
+    if (wantTitle && !cur.title && meta && meta.title) cur.title = meta.title;
+    touched();
+    if (S.sel.has(oid) && !$("#inspector").contains(document.activeElement)) renderInspector();
+  } catch {
+    if (!quiet) toast("Não consegui baixar a miniatura do vídeo (sem internet?)");
+  }
+}
+
+function syncAllLinkThumbs() {
+  for (const o of S.objects) if (o.type === "link") syncLinkThumb(o, { quiet: true });
 }
 
 function selectedObjects() {
@@ -1897,6 +1958,7 @@ function fUrl(o, label = "Link (abre no navegador)") {
     }
     commit();
     renderInspector();
+    syncLinkThumb(o);
   });
   return field(label, inp);
 }
@@ -1992,7 +2054,8 @@ function renderInspector() {
       parts.push(fDate(o, true), fText(o, "text", "O que aconteceu", { multi: true, rows: 3 }));
       break;
     case "link":
-      parts.push(fUrl(o, "Endereço"), fText(o, "title", "Título", { ph: urlDomain(o.url) }));
+      parts.push(fUrl(o, "Endereço"), fText(o, "title", "Título", { ph: youtubeId(o.url) ? "Vídeo do YouTube" : urlDomain(o.url) }));
+      if (youtubeId(o.url)) parts.push(fSeg(o, "thumb", "Miniatura do vídeo", [[true, "Mostrar"], [false, "Esconder"]], true));
       break;
     case "doc":
       parts.push(

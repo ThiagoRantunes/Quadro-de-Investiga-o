@@ -131,6 +131,7 @@ const LAYOUT = {
     return { w, h: 66 + lines.length * 30 + 14, lines };
   },
   link(o) {
+    if (o.thumb !== false && youtubeId(o.url)) return linkVideoLayout(o);
     const w = 310;
     MCTX.font = `bold 17px ${F_SANS}`;
     const tl = wrapText(MCTX, o.title || urlDomain(o.url) || "Link", w - 92).slice(0, 3);
@@ -312,12 +313,114 @@ function splitColumns(lines, cols, maxH) {
   return { columns, truncated, height: Math.max(0, ...columns.map((c) => c.h)) };
 }
 
+// Cartão de vídeo: miniatura 16:9 em cima, título e endereço embaixo
+function linkVideoLayout(o) {
+  const w = 330, pad = 12;
+  const tw = w - pad * 2, th = Math.round((tw * 9) / 16);
+  const tx = pad + 44, tmax = w - tx - pad;
+  MCTX.font = `bold 16px ${F_SANS}`;
+  const tl = wrapText(MCTX, o.title || "Vídeo do YouTube", tmax).slice(0, 3);
+  MCTX.font = `12px ${F_SANS}`;
+  let u = String(o.url || "").replace(/^https?:\/\/(www\.)?/, "");
+  if (MCTX.measureText(u).width > tmax) {
+    while (u.length > 4 && MCTX.measureText(u + "…").width > tmax) u = u.slice(0, -1);
+    u += "…";
+  }
+  const ty = pad + th + 14;
+  const h = ty + Math.max(36, tl.length * 20 + 22) + 10;
+  return { w, h, tl, u, video: { pad, tw, th, tx, ty } };
+}
+
 function layout(o) {
-  const key = [o.type, o.text, o.caption, o.title, o.url, o.date, o.time, o.kind, o.len, o.thick, o.w, o.h, o.iw, o.ih, o.body, o.rev, o.cols, o.img, o.style].join("\u0001");
+  const key = [o.type, o.text, o.caption, o.title, o.url, o.date, o.time, o.kind, o.len, o.thick, o.w, o.h, o.iw, o.ih, o.body, o.rev, o.cols, o.img, o.style, o.thumb].join("\u0001");
   if (o._L && o._Lk === key) return o._L;
   o._L = (LAYOUT[o.type] || LAYOUT.pin)(o);
   o._Lk = key;
   return o._L;
+}
+
+function drawPlay(ctx, x, y, r) {
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,.55)";
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.85)";
+  ctx.lineWidth = Math.max(1.5, r * 0.08);
+  ctx.stroke();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.3, y - r * 0.42);
+  ctx.lineTo(x + r * 0.48, y);
+  ctx.lineTo(x - r * 0.3, y + r * 0.42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawLinkVideo(ctx, o, L) {
+  const { w, h } = L;
+  const V = L.video;
+  const x0 = -w / 2 + V.pad, y0 = -h / 2 + V.pad;
+  // miniatura
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x0, y0, V.tw, V.th, 4);
+  ctx.clip();
+  const im = o.img ? IMG.get(o.img) : null;
+  if (im && im.complete && im.naturalWidth) {
+    const k = Math.max(V.tw / im.naturalWidth, V.th / im.naturalHeight);
+    const dw = im.naturalWidth * k, dh = im.naturalHeight * k;
+    ctx.drawImage(im, x0 + (V.tw - dw) / 2, y0 + (V.th - dh) / 2, dw, dh);
+  } else {
+    const g = ctx.createLinearGradient(0, y0, 0, y0 + V.th);
+    g.addColorStop(0, "#2b2b2e");
+    g.addColorStop(1, "#151517");
+    ctx.fillStyle = g;
+    ctx.fillRect(x0, y0, V.tw, V.th);
+    ctx.fillStyle = "rgba(255,255,255,.45)";
+    ctx.font = `13px ${F_SANS}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("carregando miniatura…", 0, y0 + V.th - 18);
+  }
+  // leve vinheta para o play destacar
+  const vg = ctx.createRadialGradient(0, y0 + V.th / 2, V.th * 0.2, 0, y0 + V.th / 2, V.tw * 0.7);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, "rgba(0,0,0,.22)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(x0, y0, V.tw, V.th);
+  ctx.restore();
+  ctx.strokeStyle = "rgba(0,0,0,.18)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x0 + 0.5, y0 + 0.5, V.tw - 1, V.th - 1);
+  drawPlay(ctx, 0, y0 + V.th / 2, 30);
+
+  // ícone de vídeo ao lado do título
+  const ix = -w / 2 + V.pad, iy = -h / 2 + V.ty;
+  ctx.fillStyle = "#e02b20";
+  ctx.beginPath();
+  ctx.roundRect(ix, iy, 34, 24, 7);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.moveTo(ix + 13, iy + 6.5);
+  ctx.lineTo(ix + 23, iy + 12);
+  ctx.lineTo(ix + 13, iy + 17.5);
+  ctx.closePath();
+  ctx.fill();
+
+  const tx = -w / 2 + V.tx;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#1d1d1f";
+  ctx.font = `bold 16px ${F_SANS}`;
+  L.tl.forEach((l, i) => ctx.fillText(l, tx, iy + 10 + i * 20));
+  const uy = iy + 10 + L.tl.length * 20 + 4;
+  ctx.fillStyle = "#1a73e8";
+  ctx.font = `12px ${F_SANS}`;
+  ctx.fillText(L.u, tx, uy);
+  ctx.fillRect(tx, uy + 7, ctx.measureText(L.u).width, 1);
 }
 
 // ---------- Transformações ----------
@@ -689,6 +792,7 @@ const DRAW = {
   },
 
   link(ctx, o, L) {
+    if (L.video) return drawLinkVideo(ctx, o, L);
     const { w, h } = L;
     const bx = -w / 2 + 16, by = -h / 2 + 16;
     ctx.fillStyle = "#1a73e8";
